@@ -12,25 +12,106 @@ services:
       - inventory
 
   bff:
-    build: ./bff
+    build: ./apps/bff
+    ports:
+      - "9000"
     environment:
       NODE_ENV: production
       PORT: 9000
       USERS_URL: http://users:9000
       STORE_URL: http://store:9000
       INVENTORY_URL: http://inventory:9000
+      OTEL_SERVICE_NAME: bff
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
   
   users:
-    build: ./users
+    build: ./apps/users
+    ports:
+      - "9001:9000"
     environment:
       NODE_ENV: production
       PORT: 9000
+      OTEL_SERVICE_NAME: users
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
 
   store:
-    build: ./store
+    build: ./apps/store
+    ports:
+      - "9002:9000"
     environment:
       NODE_ENV: production
       PORT: 9000
+      OTEL_SERVICE_NAME: store
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
 
   inventory:
-    build: ./inventory
+    build: ./apps/inventory
+    ports:
+      - "9003:9000"
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles:
+      - monitoring
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    profiles:
+      - monitoring
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  loki:
+    image: grafana/loki:3.0.0
+    profiles:
+      - monitoring
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/loki.yml:ro
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    profiles:
+      - monitoring
+    command: -config.file=/etc/promtail/promtail.yml
+    volumes:
+      - ./monitoring/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+  
+  tempo:
+    profiles:
+      - monitoring
+    image: grafana/tempo:2.6.1
+    command: -config.file=/etc/tempo.yml
+    volumes:
+      - ./monitoring/tempo.yml:/etc/tempo.yml:ro
+    ports:
+      - "3200:3200"
+
+  otel-collector:
+    profiles:
+      - monitoring
+    image: otel/opentelemetry-collector:0.103.0
+    command: --config=/etc/otel-collector.yml
+    volumes:
+      - ./monitoring/otel-collector.yml:/etc/otel-collector.yml:ro
+    depends_on:
+      - tempo

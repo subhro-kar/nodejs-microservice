@@ -1,10 +1,30 @@
+import os
+
 from fastapi import FastAPI, HTTPException
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.sdk.resources import Resource, SERVICE_NAME
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from prometheus_fastapi_instrumentator import Instrumentator
 
 app = FastAPI()
 
 items = [
     {"id": "inv-1", "sku": "SKU-001", "name": "Widget", "quantity": 15},
 ]
+
+Instrumentator().instrument(app).expose(app)
+
+trace.set_tracer_provider(
+    TracerProvider(resource=Resource(attributes={SERVICE_NAME: "inventory"}))
+)
+span_exporter = OTLPSpanExporter(
+    endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel-collector:4318/v1/traces")
+)
+trace.get_tracer_provider().add_span_processor(BatchSpanProcessor(span_exporter))
+FastAPIInstrumentor.instrument_app(app)
 
 
 @app.get("/health")

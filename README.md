@@ -1,7 +1,9 @@
 # Node.js Microservice Demo
 
-Simple microservices (users + store) behind a BFF and nginx gateway. Nginx forwards
-`/api/*` to the BFF, and the BFF calls the services.
+Simple microservices (users + store + inventory) behind a BFF and nginx gateway.
+Nginx forwards `/api/*` to the BFF, and the BFF calls the services.
+
+Services live under `apps/` (nginx stays at repo root).
 
 ## Services
 - nginx (gateway)
@@ -9,6 +11,10 @@ Simple microservices (users + store) behind a BFF and nginx gateway. Nginx forwa
 - users (users API)
 - store (store API)
 - inventory (FastAPI inventory API)
+- prometheus (metrics)
+- grafana (dashboards)
+- loki + promtail (logs)
+- tempo + otel-collector (traces)
 
 ## Run
 ```sh
@@ -19,6 +25,11 @@ docker compose up --build
 Scale services (nginx will round-robin BFF):
 ```sh
 docker compose up -d --scale bff=3 --scale inventory=2
+```
+
+Monitoring/observability stack (profile):
+```sh
+docker compose --profile monitoring up -d
 ```
 
 ## Endpoints
@@ -32,6 +43,11 @@ Use the VS Code REST Client file: `api.http`
 - `GET /api/inventory`
 - `GET /api/overview`
 
+Metrics endpoints (internal, scraped by Prometheus):
+- `bff:9000/metrics`
+- `users:9000/metrics`
+- `store:9000/metrics`
+- `inventory:9000/metrics`
 ## Load test
 ApacheBench (`ab`):
 ```sh
@@ -60,3 +76,23 @@ Verify load balancing (multiple instances):
 ```sh
 for i in {1..20}; do curl -s http://localhost/api/instance; done
 ```
+
+## Observability
+- Prometheus: `http://localhost:9090`
+- Grafana: `http://localhost:3000` (admin/admin)
+- Loki: `http://localhost:3100`
+- Tempo: `http://localhost:3200`
+
+Grafana provisioning:
+- Datasources: Prometheus + Loki + Tempo (auto)
+- Dashboard: "Microservices Overview"
+
+## Tracing
+Generate traffic:
+```sh
+curl http://localhost/api/users
+```
+
+View traces:
+- Grafana → Explore → Tempo
+- Query: `{resource.service.name="bff"}`
