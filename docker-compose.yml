@@ -1,0 +1,36 @@
+version: "3.9"
+
+services:
+  nginx:
+    build: ./nginx
+    ports:
+      - "80:80"
+    depends_on:
+      - bff
+      - users
+      - store
+      - inventory
+
+  bff:
+    build: ./bff
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+      USERS_URL: http://users:9000
+      STORE_URL: http://store:9000
+      INVENTORY_URL: http://inventory:9000
+  
+  users:
+    build: ./users
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+
+  store:
+    build: ./store
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+
+  inventory:
+    build: ./inventory

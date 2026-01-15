@@ -1,0 +1,22 @@
+@baseUrl = http://localhost
+
+### BFF health
+GET {{baseUrl}}/api/ping
+
+### BFF whoami (trust proxy check)
+GET {{baseUrl}}/api/whoami
+
+### BFF instance (load balancing check)
+GET {{baseUrl}}/api/instance
+
+### Users via BFF
+GET {{baseUrl}}/api/users
+
+### Items via BFF
+GET {{baseUrl}}/api/items
+
+### Inventory via BFF
+GET {{baseUrl}}/api/inventory
+
+### Overview via BFF
+GET {{baseUrl}}/api/overview
